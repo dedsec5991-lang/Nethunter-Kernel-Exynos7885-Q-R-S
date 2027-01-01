@@ -1,0 +1,54 @@
+name: Build Exynos7885 NetHunter Kernel
+
+on:
+  push:
+    branches: [ "Eureka-Clang-HMP" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev make curl wget unzip \
+            clang lld llvm gcc-aarch64-linux-gnu cpio kmod python3
+
+      - name: Locate and build defconfig
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CC=clang
+          export LD=ld.lld
+          export AR=llvm-ar
+          export NM=llvm-nm
+          export OBJCOPY=llvm-objcopy
+          export OBJDUMP=llvm-objdump
+          export STRIP=llvm-strip
+          export KBUILD_BUILD_USER=nethunter
+          export KBUILD_BUILD_HOST=github-actions
+
+          ls -la arch/arm64/configs/ android/configs/ 2>/dev/null || true
+          DEFCONFIG=$(find arch/arm64/configs android/configs -maxdepth 1 -name "*a10*" -o -name "*a20*" -o -name "*7885*" 2>/dev/null | head -n 1)
+          echo "Using defconfig: $DEFCONFIG"
+          test -n "$DEFCONFIG"
+
+          make -j$(nproc) O=out "$(basename "$DEFCONFIG")"
+          make -j$(nproc) O=out
+
+      - name: Upload kernel build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exynos7885-kernel-output
+          path: |
+            out/arch/arm64/boot/Image*
+            out/arch/arm64/boot/dts/exynos/*.dtb*
+            out/.config
+          if-no-files-found: warn
