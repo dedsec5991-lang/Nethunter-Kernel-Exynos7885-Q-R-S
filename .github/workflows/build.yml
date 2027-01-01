@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python2 || sudo ln -sf /usr/bin/python3 /usr/bin/python2
 
-      - name: Audit RNDIS and build SM-A205G kernel
+      - name: Configure and build SM-A205G kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -39,14 +39,9 @@ jobs:
 
           make -j$(nproc) O=out CC=clang LD=ld.lld exynos7885-a20_defconfig
 
-          echo "=== rndis_register / rndis_msg_parser definitions ==="
-          grep -rn -E "rndis_register|rndis_msg_parser" drivers/usb/gadget/ || true
-
-          echo "=== Gadget Makefiles around rndis ==="
-          grep -rn -C 3 "rndis" drivers/usb/gadget/Makefile drivers/usb/gadget/function/Makefile 2>/dev/null || true
-
-          make -j$(nproc) O=out CC=clang LD=ld.lld drivers/usb/gadget/ || true
-          find out/drivers/usb/gadget -name "*rndis*" 2>/dev/null || true
+          # Desactiva RNDIS si el parche está incompleto y bloquea vmlinux
+          ./scripts/config --file out/.config -d USB_F_RNDIS -d USB_CONFIGFS_RNDIS -d USB_U_ETHER || true
+          make -j$(nproc) O=out CC=clang LD=ld.lld olddefconfig
 
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
