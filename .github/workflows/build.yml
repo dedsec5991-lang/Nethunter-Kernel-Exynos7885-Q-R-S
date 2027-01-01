@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python2 || sudo ln -sf /usr/bin/python3 /usr/bin/python2
 
-      - name: Check NetHunter options and build SM-A205G kernel
+      - name: Configure and build SM-A205G kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -38,7 +38,15 @@ jobs:
           export KBUILD_BUILD_HOST=github-actions
 
           make -j$(nproc) O=out CC=clang LD=ld.lld exynos7885-a20_defconfig
-          grep -E "CONFIG_(MAC80211|CFG80211|USB_CONFIGFS_F_HID|USB_CONFIGFS_RNDIS|WIRELESS|NETHUNTER|WIREGUARD)=" out/.config || true
+
+          echo "=== RNDIS / USB options before fix ==="
+          grep -E "RNDIS|U_ETHER|USB_F_RNDIS" out/.config || true
+
+          ./scripts/config --file out/.config -e USB_F_RNDIS -e USB_U_ETHER || true
+          make -j$(nproc) O=out CC=clang LD=ld.lld olddefconfig
+
+          echo "=== RNDIS / USB options after fix ==="
+          grep -E "RNDIS|U_ETHER|USB_F_RNDIS" out/.config || true
 
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
