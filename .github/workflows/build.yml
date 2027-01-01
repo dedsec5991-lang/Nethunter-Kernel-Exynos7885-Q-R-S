@@ -17,9 +17,34 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison flex libssl-dev libelf-dev make curl wget unzip \
-            clang lld llvm gcc-aarch64-linux-gnu cpio kmod python3
+            clang lld llvm gcc-aarch64-linux-gnu cpio kmod python3 git
 
-      - name: Build SM-A205G defconfig and kernel
+      - name: Audit repo, defconfig and NetHunter options
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CC=clang
+          export LD=ld.lld
+          export AR=llvm-ar
+          export NM=llvm-nm
+          export OBJCOPY=llvm-objcopy
+          export OBJDUMP=llvm-objdump
+          export STRIP=llvm-strip
+
+          echo "=== Recent commits ==="
+          git log -n 10 --oneline
+
+          echo "=== Checking patch/NetHunter files in repo ==="
+          find . -maxdepth 4 \( -iname "*nethunter*" -o -iname "*kali*" -o -name "*.patch" -o -name "*.diff" \) 2>/dev/null | head -n 40
+
+          DEFCONFIG="exynos7885-a20_defconfig"
+          make -j$(nproc) O=out CC=clang LD=ld.lld "$DEFCONFIG"
+
+          echo "=== NetHunter / Wi-Fi / USB gadget status in .config ==="
+          grep -E "CONFIG_(MAC80211|CFG80211|USB_CONFIGFS_F_HID|USB_CONFIGFS_RNDIS|USB_F_HID|USB_F_RNDIS|WIRELESS|NETHUNTER)=" out/.config || true
+
+      - name: Build SM-A205G kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -34,10 +59,6 @@ jobs:
           export KBUILD_BUILD_USER=nethunter
           export KBUILD_BUILD_HOST=github-actions
 
-          DEFCONFIG="exynos7885-a20_defconfig"
-          echo "Using defconfig: $DEFCONFIG"
-
-          make -j$(nproc) O=out CC=clang LD=ld.lld "$DEFCONFIG"
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
       - name: Upload kernel build artifacts
