@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python2 || sudo ln -sf /usr/bin/python3 /usr/bin/python2
 
-      - name: Run defconfig and audit RNDIS / NetHunter
+      - name: Audit RNDIS and build SM-A205G kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -39,29 +39,14 @@ jobs:
 
           make -j$(nproc) O=out CC=clang LD=ld.lld exynos7885-a20_defconfig
 
-          echo "=== NetHunter / Wi-Fi / USB config ==="
-          grep -E "CONFIG_(MAC80211|CFG80211|USB_CONFIGFS_F_HID|USB_CONFIGFS_RNDIS|USB_F_RNDIS|USB_U_ETHER|USB_ETH_RNDIS|WIRELESS|NETHUNTER|WIREGUARD)=" out/.config || true
-
-          echo "=== rndis_register / rndis_msg_parser in drivers/usb/gadget ==="
+          echo "=== rndis_register / rndis_msg_parser definitions ==="
           grep -rn -E "rndis_register|rndis_msg_parser" drivers/usb/gadget/ || true
 
-          echo "=== Gadget Makefiles around rndis / u_ether ==="
-          grep -rn -C 2 -E "rndis|u_ether" drivers/usb/gadget/Makefile drivers/usb/gadget/function/Makefile 2>/dev/null || true
+          echo "=== Gadget Makefiles around rndis ==="
+          grep -rn -C 3 "rndis" drivers/usb/gadget/Makefile drivers/usb/gadget/function/Makefile 2>/dev/null || true
 
-      - name: Build SM-A205G kernel
-        run: |
-          export ARCH=arm64
-          export SUBARCH=arm64
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CC=clang
-          export LD=ld.lld
-          export AR=llvm-ar
-          export NM=llvm-nm
-          export OBJCOPY=llvm-objcopy
-          export OBJDUMP=llvm-objdump
-          export STRIP=llvm-strip
-          export KBUILD_BUILD_USER=nethunter
-          export KBUILD_BUILD_HOST=github-actions
+          make -j$(nproc) O=out CC=clang LD=ld.lld drivers/usb/gadget/ || true
+          find out/drivers/usb/gadget -name "*rndis*" 2>/dev/null || true
 
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
