@@ -19,7 +19,7 @@ jobs:
             bc bison flex libssl-dev libelf-dev make curl wget unzip \
             clang lld llvm gcc-aarch64-linux-gnu cpio kmod python3
 
-      - name: Locate and build defconfig
+      - name: Build SM-A205G defconfig and kernel
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -34,13 +34,11 @@ jobs:
           export KBUILD_BUILD_USER=nethunter
           export KBUILD_BUILD_HOST=github-actions
 
-          ls -la arch/arm64/configs/ android/configs/ 2>/dev/null || true
-          DEFCONFIG=$(find arch/arm64/configs android/configs -maxdepth 1 -name "*a10*" -o -name "*a20*" -o -name "*7885*" 2>/dev/null | head -n 1)
+          DEFCONFIG="exynos7885-a20_defconfig"
           echo "Using defconfig: $DEFCONFIG"
-          test -n "$DEFCONFIG"
 
-          make -j$(nproc) O=out "$(basename "$DEFCONFIG")"
-          make -j$(nproc) O=out
+          make -j$(nproc) O=out CC=clang LD=ld.lld "$DEFCONFIG"
+          make -j$(nproc) O=out CC=clang LD=ld.lld
 
       - name: Upload kernel build artifacts
         if: always()
